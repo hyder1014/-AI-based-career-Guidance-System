@@ -1,0 +1,47 @@
+{% extends "admin/layout.html" %}
+{% block title %}Resumes – SmartHire Admin{% endblock %}
+{% block admin_content %}
+<div class="admin-header">
+  <h1><i class="fas fa-file-alt" style="color:#6366f1"></i> All Resumes</h1>
+  <p>View and manage all uploaded resumes across the system.</p>
+</div>
+<div class="table-card">
+  <table class="admin-table">
+    <thead><tr><th>#</th><th>Candidate</th><th>Job</th><th>File</th><th>Skills</th><th>Exp</th><th>Score</th><th>Rank</th><th>Status</th><th>Date</th></tr></thead>
+    <tbody>
+      {% for r in resumes %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>
+          <strong>{{ r.candidate_name or '—' }}</strong><br>
+          <small style="color:#6b7280">{{ r.candidate_email or '' }}</small>
+        </td>
+        <td>{{ r.job.title[:25] if r.job else '—' }}</td>
+        <td><span class="badge badge-info">{{ r.file_type.upper() }}</span></td>
+        <td>
+          {% if r.skills %}
+            {% for sk in r.get_skills_list()[:3] %}
+              <span class="badge badge-info" style="font-size:.65rem">{{ sk }}</span>
+            {% endfor %}
+            {% if r.get_skills_list()|length > 3 %}
+              <span style="color:#6b7280;font-size:.75rem">+{{ r.get_skills_list()|length - 3 }} more</span>
+            {% endif %}
+          {% else %}—{% endif %}
+        </td>
+        <td>{{ r.years_experience }} yrs</td>
+        <td>
+          <div class="score-pill" style="background:{% if r.final_score >= 0.7 %}rgba(16,185,129,0.15);color:#10b981{% elif r.final_score >= 0.4 %}rgba(245,158,11,0.15);color:#f59e0b{% else %}rgba(239,68,68,0.15);color:#ef4444{% endif %}">
+            {{ '%.1f'|format(r.final_score*100) }}%
+          </div>
+        </td>
+        <td>{% if r.rank %}#{{ r.rank }}{% else %}—{% endif %}</td>
+        <td><span class="badge {% if r.status=='processed' %}badge-success{% else %}badge-warning{% endif %}">{{ r.status }}</span></td>
+        <td>{{ r.uploaded_at.strftime('%Y-%m-%d') }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="10" style="text-align:center;color:#6b7280">No resumes uploaded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,152 @@
+{% extends "admin/layout.html" %}
+{% block title %}Analytics – SmartHire Admin{% endblock %}
+{% block admin_content %}
+<div class="admin-header">
+  <h1><i class="fas fa-chart-line" style="color:#6366f1"></i> Analytics Report</h1>
+  <p>Deep-dive into resume scoring, model performance, and candidate insights.</p>
+</div>
+
+<!-- Stat Row -->
+<div class="stat-grid">
+  <div class="stat-card" style="--c1:#6366f1;--c2:#8b5cf6">
+    <div class="stat-icon">📊</div>
+    <div class="stat-value">{{ mean_score }}%</div>
+    <div class="stat-label">Mean Final Score</div>
+  </div>
+  <div class="stat-card" style="--c1:#0ea5e9;--c2:#0284c7">
+    <div class="stat-icon">📐</div>
+    <div class="stat-value">{{ stdev_score }}%</div>
+    <div class="stat-label">Score Std Dev</div>
+  </div>
+  <div class="stat-card" style="--c1:#10b981;--c2:#059669">
+    <div class="stat-icon">🏆</div>
+    <div class="stat-value">{{ resumes|length }}</div>
+    <div class="stat-label">Processed Resumes</div>
+  </div>
+  <div class="stat-card" style="--c1:#f59e0b;--c2:#d97706">
+    <div class="stat-icon">🧠</div>
+    <div class="stat-value">TF-IDF+ML</div>
+    <div class="stat-label">Algorithm Used</div>
+  </div>
+</div>
+
+<!-- Charts -->
+<div class="chart-grid">
+  <div class="chart-card">
+    <div class="chart-title"><i class="fas fa-chart-line"></i> Similarity vs ML vs Final Score (per Resume)</div>
+    <canvas id="scoreCompareChart" height="220"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title"><i class="fas fa-users"></i> Candidate Experience Distribution</div>
+    <canvas id="expDistChart" height="220"></canvas>
+  </div>
+</div>
+
+<div class="chart-grid">
+  <div class="chart-card">
+    <div class="chart-title"><i class="fas fa-bullseye"></i> Precision-Recall Curve</div>
+    <canvas id="prCurveChart" height="220"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title"><i class="fas fa-chart-bar"></i> Resume Similarity Score Distribution</div>
+    <canvas id="simScoreChart" height="220"></canvas>
+  </div>
+</div>
+
+<!-- Top Candidates Table -->
+<div class="table-card">
+  <h3><i class="fas fa-trophy" style="color:#f59e0b"></i> Top 10 Candidates</h3>
+  <table class="admin-table">
+    <thead><tr><th>Rank</th><th>Candidate</th><th>Job</th><th>Similarity</th><th>ML Score</th><th>Final Score</th><th>Experience</th></tr></thead>
+    <tbody>
+      {% for r in top_candidates %}
+      <tr>
+        <td><strong style="color:#f59e0b">#{{ r.rank or loop.index }}</strong></td>
+        <td>{{ r.candidate_name or r.original_filename }}</td>
+        <td>{{ r.job.title if r.job else '—' }}</td>
+        <td>{{ '%.1f'|format(r.similarity_score*100) }}%</td>
+        <td>{{ '%.1f'|format(r.ml_score*100) }}%</td>
+        <td>
+          <strong style="color:{% if r.final_score >= 0.7 %}#10b981{% elif r.final_score >= 0.4 %}#f59e0b{% else %}#ef4444{% endif %}">
+            {{ '%.1f'|format(r.final_score*100) }}%
+          </strong>
+        </td>
+        <td>{{ r.years_experience }} yrs</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" style="text-align:center;color:#6b7280">No processed resumes yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const COLORS = ['#6366f1','#8b5cf6','#0ea5e9','#10b981','#f59e0b','#ef4444','#ec4899','#14b8a6','#f97316','#a855f7'];
+
+// Score comparison line chart
+new Chart(document.getElementById('scoreCompareChart'), {
+  type: 'line',
+  data: {
+    labels: {{ resume_ids | tojson }}.map(id => 'R#' + id),
+    datasets: [
+      { label: 'Similarity %', data: {{ sim_scores | tojson }}, borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.1)', fill:true, tension:0.4, pointRadius:3 },
+      { label: 'ML Score %',   data: {{ ml_scores | tojson }},  borderColor: '#10b981', backgroundColor: 'rgba(16,185,129,0.1)',  fill:true, tension:0.4, pointRadius:3 },
+      { label: 'Final %',      data: {{ final_scores | tojson }},borderColor: '#f59e0b', backgroundColor: 'rgba(245,158,11,0.1)', fill:true, tension:0.4, pointRadius:3 }
+    ]
+  },
+  options: { responsive:true, plugins:{ legend:{ labels:{ color:'#9ca3af', font:{size:11} } } },
+    scales:{
+      x:{ ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,0.05)'} },
+      y:{ ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,0.05)'}, min:0, max:100 }
+    }
+  }
+});
+
+// Experience distribution doughnut
+const ed = {{ exp_buckets | tojson }};
+new Chart(document.getElementById('expDistChart'), {
+  type: 'doughnut',
+  data: { labels: Object.keys(ed), datasets: [{ data: Object.values(ed), backgroundColor: COLORS, borderWidth:2, borderColor:'#1a1d27' }] },
+  options: { responsive:true, cutout:'55%', plugins:{ legend:{ labels:{ color:'#9ca3af' } } } }
+});
+
+// Precision-Recall curve
+new Chart(document.getElementById('prCurveChart'), {
+  type: 'line',
+  data: {
+    labels: {{ recall_vals | tojson }},
+    datasets: [{
+      label: 'Precision', data: {{ precision_vals | tojson }},
+      borderColor: '#8b5cf6', backgroundColor: 'rgba(139,92,246,0.15)',
+      fill:true, tension:0.3, pointBackgroundColor:'#8b5cf6', pointRadius:5
+    }]
+  },
+  options: { responsive:true, plugins:{ legend:{ labels:{ color:'#9ca3af' } } },
+    scales:{
+      x:{ title:{ display:true, text:'Recall', color:'#9ca3af' }, ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,0.05)'} },
+      y:{ title:{ display:true, text:'Precision', color:'#9ca3af' }, ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,0.05)'}, min:0, max:1 }
+    }
+  }
+});
+
+// Similarity score histogram
+const simData = {{ sim_scores | tojson }};
+const bins = ['0-20','20-40','40-60','60-80','80-100'];
+const binCounts = [0,0,0,0,0];
+simData.forEach(s => {
+  if(s<=20) binCounts[0]++;
+  else if(s<=40) binCounts[1]++;
+  else if(s<=60) binCounts[2]++;
+  else if(s<=80) binCounts[3]++;
+  else binCounts[4]++;
+});
+new Chart(document.getElementById('simScoreChart'), {
+  type: 'bar',
+  data: { labels: bins, datasets: [{ label: 'Count', data: binCounts, backgroundColor: COLORS, borderRadius:6 }] },
+  options: { responsive:true, plugins:{ legend:{ labels:{ color:'#9ca3af' } } },
+    scales:{ x:{ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,0.05)'}}, y:{ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,0.05)'}, beginAtZero:true} }
+  }
+});
+</script>
+{% endblock %}

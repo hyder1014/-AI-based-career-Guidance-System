@@ -1,0 +1,190 @@
+{% extends "admin/layout.html" %}
+{% block title %}Admin Dashboard – SmartHire{% endblock %}
+{% block admin_content %}
+<div class="admin-header" data-aos="fade-down">
+  <h1><i class="fas fa-tachometer-alt" style="color:#6366f1"></i> Admin Dashboard</h1>
+  <p>Welcome back, <strong>{{ current_user.full_name or current_user.username }}</strong> · {{ now.strftime('%B %d, %Y') if now else 'Today' }}</p>
+</div>
+
+<!-- Stat Cards -->
+<div class="stat-grid">
+  <div class="stat-card" style="--c1:#6366f1;--c2:#8b5cf6" data-aos="fade-up" data-aos-delay="50">
+    <div class="stat-icon">👥</div>
+    <div class="stat-value">{{ total_users }}</div>
+    <div class="stat-label">Total Users</div>
+    <div class="stat-change"><i class="fas fa-arrow-up"></i> Registered candidates</div>
+  </div>
+  <div class="stat-card" style="--c1:#0ea5e9;--c2:#0284c7" data-aos="fade-up" data-aos-delay="100">
+    <div class="stat-icon">📄</div>
+    <div class="stat-value">{{ total_resumes }}</div>
+    <div class="stat-label">Total Resumes</div>
+    <div class="stat-change"><i class="fas fa-file-alt"></i> Uploaded &amp; parsed</div>
+  </div>
+  <div class="stat-card" style="--c1:#10b981;--c2:#059669" data-aos="fade-up" data-aos-delay="150">
+    <div class="stat-icon">💼</div>
+    <div class="stat-value">{{ total_jobs }}</div>
+    <div class="stat-label">Job Postings</div>
+    <div class="stat-change"><i class="fas fa-briefcase"></i> Active positions</div>
+  </div>
+  <div class="stat-card" style="--c1:#f59e0b;--c2:#d97706" data-aos="fade-up" data-aos-delay="200">
+    <div class="stat-icon">🎯</div>
+    <div class="stat-value">{{ avg_score }}%</div>
+    <div class="stat-label">Avg Match Score</div>
+    <div class="stat-change"><i class="fas fa-check-circle"></i> {{ processed }} processed</div>
+  </div>
+</div>
+
+<!-- Charts Row 1 -->
+<div class="chart-grid">
+  <div class="chart-card" data-aos="fade-up">
+    <div class="chart-title"><i class="fas fa-chart-line"></i> Resume Uploads – Last 7 Days</div>
+    <canvas id="uploadsChart" height="180"></canvas>
+  </div>
+  <div class="chart-card" data-aos="fade-up" data-aos-delay="100">
+    <div class="chart-title"><i class="fas fa-chart-pie"></i> Score Distribution</div>
+    <canvas id="scoreDistChart" height="180"></canvas>
+  </div>
+</div>
+
+<!-- Charts Row 2 -->
+<div class="chart-grid">
+  <div class="chart-card" data-aos="fade-up">
+    <div class="chart-title"><i class="fas fa-chart-bar"></i> Resumes per Job Posting</div>
+    <canvas id="jobResumeChart" height="200"></canvas>
+  </div>
+  <div class="chart-card" data-aos="fade-up" data-aos-delay="100">
+    <div class="chart-title"><i class="fas fa-star"></i> Avg Score per Job</div>
+    <canvas id="jobScoreChart" height="200"></canvas>
+  </div>
+</div>
+
+<!-- Charts Row 3 -->
+<div class="chart-grid">
+  <div class="chart-card" data-aos="fade-up">
+    <div class="chart-title"><i class="fas fa-tools"></i> Top Skills Across All Resumes</div>
+    <canvas id="skillChart" height="200"></canvas>
+  </div>
+  <div class="chart-card" data-aos="fade-up" data-aos-delay="100">
+    <div class="chart-title"><i class="fas fa-file-code"></i> File Type Distribution</div>
+    <canvas id="fileTypeChart" height="200"></canvas>
+  </div>
+</div>
+
+<!-- Recent Users -->
+<div class="table-card" data-aos="fade-up">
+  <h3><i class="fas fa-user-friends" style="color:#6366f1"></i> Recent Registrations</h3>
+  <table class="admin-table">
+    <thead><tr><th>#</th><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Joined</th></tr></thead>
+    <tbody>
+      {% for u in recent_users %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td><strong>{{ u.full_name or '—' }}</strong></td>
+        <td><code>{{ u.username }}</code></td>
+        <td>{{ u.email }}</td>
+        <td><span class="badge {% if u.is_admin %}badge-danger{% else %}badge-info{% endif %}">{{ 'Admin' if u.is_admin else 'User' }}</span></td>
+        <td>{{ u.created_at.strftime('%Y-%m-%d') }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6" style="text-align:center;color:#6b7280">No users yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Recent Resumes -->
+<div class="table-card" data-aos="fade-up">
+  <h3><i class="fas fa-file-import" style="color:#10b981"></i> Recent Resumes</h3>
+  <table class="admin-table">
+    <thead><tr><th>#</th><th>Candidate</th><th>Job</th><th>Score</th><th>Rank</th><th>Status</th><th>Date</th></tr></thead>
+    <tbody>
+      {% for r in recent_resumes %}
+      <tr>
+        <td>{{ loop.index }}</td>
+        <td>{{ r.candidate_name or r.original_filename }}</td>
+        <td>{{ r.job.title if r.job else '—' }}</td>
+        <td>
+          {{ '%.1f'|format(r.final_score*100) }}%
+          <span class="score-bar"><span class="score-fill" style="width:{{ (r.final_score*100)|int }}%"></span></span>
+        </td>
+        <td>{% if r.rank %}#{{ r.rank }}{% else %}—{% endif %}</td>
+        <td><span class="badge {% if r.status=='processed' %}badge-success{% else %}badge-warning{% endif %}">{{ r.status }}</span></td>
+        <td>{{ r.uploaded_at.strftime('%Y-%m-%d') }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" style="text-align:center;color:#6b7280">No resumes uploaded yet.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const COLORS = ['#6366f1','#8b5cf6','#0ea5e9','#10b981','#f59e0b','#ef4444','#ec4899','#14b8a6','#f97316','#a855f7','#06b6d4','#84cc16'];
+const chartDefaults = { responsive: true, plugins: { legend: { labels: { color:'#9ca3af', font:{ size:11 } } } } };
+
+// Uploads line chart
+new Chart(document.getElementById('uploadsChart'), {
+  type: 'line',
+  data: {
+    labels: {{ days_labels | tojson }},
+    datasets: [{ label: 'Uploads', data: {{ days_counts | tojson }},
+      borderColor: '#6366f1', backgroundColor: 'rgba(99,102,241,0.15)',
+      fill: true, tension: 0.4, pointBackgroundColor: '#6366f1', pointRadius: 5 }]
+  },
+  options: { ...chartDefaults, scales: { x:{ ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,.05)'} }, y:{ ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,.05)'}, beginAtZero:true } } }
+});
+
+// Score distribution doughnut
+const sd = {{ score_buckets | tojson }};
+new Chart(document.getElementById('scoreDistChart'), {
+  type: 'doughnut',
+  data: {
+    labels: Object.keys(sd),
+    datasets: [{ data: Object.values(sd), backgroundColor: COLORS, borderWidth: 2, borderColor: '#1a1d27' }]
+  },
+  options: { ...chartDefaults, cutout: '60%' }
+});
+
+// Job resume bar
+new Chart(document.getElementById('jobResumeChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ job_labels | tojson }},
+    datasets: [{ label: 'Resumes', data: {{ job_counts | tojson }},
+      backgroundColor: COLORS, borderRadius: 6 }]
+  },
+  options: { ...chartDefaults, scales: { x:{ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,.05)'}}, y:{ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,.05)'}, beginAtZero:true} } }
+});
+
+// Job avg score bar
+new Chart(document.getElementById('jobScoreChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ job_labels | tojson }},
+    datasets: [{ label: 'Avg Score (%)', data: {{ job_avg_scores | tojson }},
+      backgroundColor: 'rgba(16,185,129,0.7)', borderRadius: 6 }]
+  },
+  options: { ...chartDefaults, scales: { x:{ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,.05)'}}, y:{ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,.05)'}, beginAtZero:true, max:100} } }
+});
+
+// Skill frequency
+new Chart(document.getElementById('skillChart'), {
+  type: 'bar',
+  data: {
+    labels: {{ skill_labels | tojson }},
+    datasets: [{ label: 'Frequency', data: {{ skill_counts_list | tojson }},
+      backgroundColor: COLORS, borderRadius: 6 }]
+  },
+  options: { ...chartDefaults, indexAxis:'y', scales: { x:{ticks:{color:'#6b7280'}, grid:{color:'rgba(255,255,255,.05)'}, beginAtZero:true}, y:{ticks:{color:'#9ca3af'}, grid:{color:'rgba(255,255,255,.03)'}} } }
+});
+
+// File type doughnut
+const ft = {{ file_types | tojson }};
+new Chart(document.getElementById('fileTypeChart'), {
+  type: 'pie',
+  data: { labels: Object.keys(ft), datasets: [{ data: Object.values(ft), backgroundColor: COLORS, borderWidth: 2, borderColor: '#1a1d27' }] },
+  options: { ...chartDefaults }
+});
+</script>
+{% endblock %}

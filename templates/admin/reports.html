@@ -1,0 +1,150 @@
+{% extends "admin/layout.html" %}
+{% block title %}Reports – SmartHire Admin{% endblock %}
+{% block admin_content %}
+<div class="admin-header">
+  <h1><i class="fas fa-file-chart-bar" style="color:#6366f1"></i> System Reports</h1>
+  <p>Classification performance, upload trends, and job-level analytics.</p>
+</div>
+
+<!-- Summary Stats -->
+<div class="stat-grid">
+  <div class="stat-card" style="--c1:#6366f1;--c2:#8b5cf6">
+    <div class="stat-icon">👤</div><div class="stat-value">{{ total_users }}</div><div class="stat-label">Total Users</div>
+  </div>
+  <div class="stat-card" style="--c1:#10b981;--c2:#059669">
+    <div class="stat-icon">✅</div><div class="stat-value">{{ processed }}</div><div class="stat-label">Processed Resumes</div>
+  </div>
+  <div class="stat-card" style="--c1:#0ea5e9;--c2:#0284c7">
+    <div class="stat-icon">💼</div><div class="stat-value">{{ total_jobs }}</div><div class="stat-label">Job Postings</div>
+  </div>
+  <div class="stat-card" style="--c1:#f59e0b;--c2:#d97706">
+    <div class="stat-icon">📊</div><div class="stat-value">{{ total_resumes }}</div><div class="stat-label">Total Resumes</div>
+  </div>
+</div>
+
+<div class="chart-grid">
+  <div class="chart-card">
+    <div class="chart-title"><i class="fas fa-chart-line"></i> Monthly Upload Trend</div>
+    <canvas id="monthlyChart" height="220"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title"><i class="fas fa-signal"></i> Score Classification Overview</div>
+    <canvas id="classChart" height="220"></canvas>
+  </div>
+</div>
+
+<div class="chart-grid">
+  <div class="chart-card">
+    <div class="chart-title"><i class="fas fa-chart-bar"></i> Performance by Job Posting</div>
+    <canvas id="jobPerfChart" height="220"></canvas>
+  </div>
+  <div class="chart-card">
+    <div class="chart-title"><i class="fas fa-percent"></i> Score Range Classification</div>
+    <canvas id="scoreRangeChart" height="220"></canvas>
+  </div>
+</div>
+
+<!-- Job Performance Table -->
+<div class="table-card">
+  <h3><i class="fas fa-briefcase" style="color:#0ea5e9"></i> Job-Level Performance Report</h3>
+  <table class="admin-table">
+    <thead><tr><th>Job Title</th><th>Resumes</th><th>Avg Score</th><th>Top Score</th><th>Grade</th></tr></thead>
+    <tbody>
+      {% for j in job_report %}
+      <tr>
+        <td><strong>{{ j.title }}</strong></td>
+        <td>{{ j.count }}</td>
+        <td>
+          {{ j.avg_score }}%
+          <span class="score-bar"><span class="score-fill" style="width:{{ j.avg_score }}%"></span></span>
+        </td>
+        <td><strong style="color:#10b981">{{ j.top_score }}%</strong></td>
+        <td>
+          {% if j.avg_score >= 70 %}
+            <span class="badge badge-success">Excellent</span>
+          {% elif j.avg_score >= 50 %}
+            <span class="badge badge-warning">Good</span>
+          {% else %}
+            <span class="badge badge-danger">Low</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" style="text-align:center;color:#6b7280">No job data available.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Classification Summary -->
+<div class="table-card">
+  <h3><i class="fas fa-chart-pie" style="color:#8b5cf6"></i> Classification Summary</h3>
+  <table class="admin-table">
+    <thead><tr><th>Category</th><th>Score Range</th><th>Count</th><th>Action</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="badge badge-success">High Relevance</span></td>
+        <td>70% – 100%</td>
+        <td><strong style="color:#10b981">{{ high }}</strong></td>
+        <td>Shortlist for interview</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-warning">Medium Relevance</span></td>
+        <td>40% – 69%</td>
+        <td><strong style="color:#f59e0b">{{ medium }}</strong></td>
+        <td>Review manually</td>
+      </tr>
+      <tr>
+        <td><span class="badge badge-danger">Low Relevance</span></td>
+        <td>0% – 39%</td>
+        <td><strong style="color:#ef4444">{{ low }}</strong></td>
+        <td>Reject or hold</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const COLORS=['#6366f1','#8b5cf6','#0ea5e9','#10b981','#f59e0b','#ef4444','#ec4899','#14b8a6','#f97316','#a855f7'];
+
+new Chart(document.getElementById('monthlyChart'),{
+  type:'line',
+  data:{ labels:{{ monthly_labels|tojson }}, datasets:[{ label:'Uploads', data:{{ monthly_counts|tojson }}, borderColor:'#6366f1', backgroundColor:'rgba(99,102,241,0.15)', fill:true, tension:0.4, pointRadius:5 }] },
+  options:{ responsive:true, plugins:{legend:{labels:{color:'#9ca3af'}}}, scales:{ x:{ticks:{color:'#6b7280'},grid:{color:'rgba(255,255,255,0.05)'}}, y:{ticks:{color:'#6b7280'},grid:{color:'rgba(255,255,255,0.05)'},beginAtZero:true} } }
+});
+
+new Chart(document.getElementById('classChart'),{
+  type:'bar',
+  data:{ labels:['High (70%+)','Medium (40-70%)','Low (<40%)'],
+    datasets:[{ label:'Resumes', data:[{{high}},{{medium}},{{low}}], backgroundColor:['rgba(16,185,129,0.7)','rgba(245,158,11,0.7)','rgba(239,68,68,0.7)'], borderRadius:8 }]
+  },
+  options:{ responsive:true, plugins:{legend:{labels:{color:'#9ca3af'}}}, scales:{ x:{ticks:{color:'#6b7280'},grid:{color:'rgba(255,255,255,0.05)'}}, y:{ticks:{color:'#6b7280'},grid:{color:'rgba(255,255,255,0.05)'},beginAtZero:true} } }
+});
+
+new Chart(document.getElementById('jobPerfChart'),{
+  type:'bar',
+  data:{ labels:{{ job_report | map(attribute='title') | list | tojson }},
+    datasets:[
+      { label:'Resume Count', data:{{ job_report | map(attribute='count') | list | tojson }}, backgroundColor:'rgba(99,102,241,0.7)', borderRadius:6, yAxisID:'y' },
+      { label:'Avg Score %',  data:{{ job_report | map(attribute='avg_score') | list | tojson }}, backgroundColor:'rgba(16,185,129,0.7)', borderRadius:6, yAxisID:'y1' }
+    ]
+  },
+  options:{ responsive:true, plugins:{legend:{labels:{color:'#9ca3af'}}},
+    scales:{ x:{ticks:{color:'#6b7280'},grid:{color:'rgba(255,255,255,0.05)'}},
+      y:{ type:'linear', position:'left', ticks:{color:'#6366f1'}, grid:{color:'rgba(255,255,255,0.05)'}, beginAtZero:true },
+      y1:{ type:'linear', position:'right', ticks:{color:'#10b981'}, grid:{drawOnChartArea:false}, min:0, max:100 }
+    }
+  }
+});
+
+new Chart(document.getElementById('scoreRangeChart'),{
+  type:'doughnut',
+  data:{
+    labels:['High ≥70%','Medium 40-70%','Low <40%'],
+    datasets:[{ data:[{{high}},{{medium}},{{low}}], backgroundColor:['#10b981','#f59e0b','#ef4444'], borderWidth:2, borderColor:'#1a1d27' }]
+  },
+  options:{ responsive:true, cutout:'60%', plugins:{legend:{labels:{color:'#9ca3af'}}} }
+});
+</script>
+{% endblock %}

@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% block title %}Upload Resume – SmartHire{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-content">
+    <h1><i class="fas fa-upload"></i> Upload Resumes</h1>
+    <p>Upload PDF, DOCX, or TXT resumes for AI-powered analysis and ranking.</p>
+  </div>
+</div>
+
+<div class="upload-layout">
+  <div class="upload-main">
+    <div class="form-card">
+      <h3><i class="fas fa-cogs" style="color:#6366f1"></i> Analysis Configuration</h3>
+      <form method="POST" enctype="multipart/form-data" id="uploadForm">
+        <div class="form-group">
+          <label><i class="fas fa-briefcase"></i> Select Job Posting</label>
+          <select name="job_id" class="form-control" required>
+            <option value="">-- Choose a Job Description --</option>
+            {% for job in jobs %}
+            <option value="{{ job.id }}">{{ job.title }}</option>
+            {% endfor %}
+          </select>
+          {% if not jobs %}
+          <p class="hint-text"><i class="fas fa-info-circle"></i> No jobs yet. <a href="{{ url_for('resume.create_job') }}">Create one first</a></p>
+          {% endif %}
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-file-alt"></i> Resume Files (PDF, DOCX, TXT)</label>
+          <div class="dropzone" id="dropzone">
+            <input type="file" name="resumes" id="fileInput" multiple accept=".pdf,.docx,.doc,.txt" style="display:none">
+            <div class="dropzone-inner" onclick="document.getElementById('fileInput').click()">
+              <div class="dropzone-icon"><i class="fas fa-cloud-upload-alt"></i></div>
+              <h4>Drag &amp; Drop Resumes Here</h4>
+              <p>or click to browse files</p>
+              <span class="dropzone-hint">Supports: PDF, DOCX, TXT · Max 16MB each</span>
+            </div>
+            <div id="fileList" class="file-list"></div>
+          </div>
+        </div>
+        <button type="submit" class="btn btn-primary btn-lg btn-full" id="submitBtn" disabled>
+          <i class="fas fa-brain"></i> Analyze &amp; Rank Resumes
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Side Panel -->
+  <div class="upload-side">
+    <div class="info-card">
+      <h4><i class="fas fa-info-circle" style="color:#6366f1"></i> What Happens Next</h4>
+      <div class="pipeline-mini">
+        <div class="pipe-step"><span>1</span> Text extracted from each resume</div>
+        <div class="pipe-step"><span>2</span> NLTK preprocessing &amp; cleanup</div>
+        <div class="pipe-step"><span>3</span> Skills, education &amp; experience extracted</div>
+        <div class="pipe-step"><span>4</span> TF-IDF cosine similarity computed</div>
+        <div class="pipe-step"><span>5</span> ML model generates final scores</div>
+        <div class="pipe-step"><span>6</span> Candidates ranked &amp; displayed</div>
+      </div>
+    </div>
+    <div class="info-card">
+      <h4><i class="fas fa-briefcase" style="color:#10b981"></i> Available Jobs ({{ jobs|length }})</h4>
+      {% for job in jobs[:5] %}
+      <div class="job-mini"><strong>{{ job.title }}</strong> <small>{{ job.resumes|length }} resumes</small></div>
+      {% else %}
+      <p style="color:#6b7280;font-size:.85rem">No jobs posted yet.</p>
+      {% endfor %}
+      <a href="{{ url_for('resume.create_job') }}" class="btn btn-outline btn-sm" style="margin-top:12px;">
+        <i class="fas fa-plus"></i> Create Job
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Processing Overlay -->
+<div id="processingOverlay" style="display:none">
+  <div class="processing-modal">
+    <div class="spinner-ring"></div>
+    <h3>Analyzing Resumes...</h3>
+    <div class="pipeline-progress" id="pipelineProgress">
+      <div class="progress-step active" id="ps1"><i class="fas fa-file-alt"></i> Parsing files</div>
+      <div class="progress-step" id="ps2"><i class="fas fa-filter"></i> Preprocessing text</div>
+      <div class="progress-step" id="ps3"><i class="fas fa-user-tag"></i> Extracting info</div>
+      <div class="progress-step" id="ps4"><i class="fas fa-compress"></i> Computing similarity</div>
+      <div class="progress-step" id="ps5"><i class="fas fa-brain"></i> ML ranking</div>
+      <div class="progress-step" id="ps6"><i class="fas fa-trophy"></i> Finalizing results</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('fileInput');
+const fileList  = document.getElementById('fileList');
+const submitBtn = document.getElementById('submitBtn');
+
+function updateFileList(files) {
+  fileList.innerHTML = '';
+  if (files.length === 0) { submitBtn.disabled = true; return; }
+  [...files].forEach(f => {
+    const ext = f.name.split('.').pop().toUpperCase();
+    const icon = ext === 'PDF' ? 'fa-file-pdf' : ext === 'DOCX' || ext === 'DOC' ? 'fa-file-word' : 'fa-file-alt';
+    const item = document.createElement('div');
+    item.className = 'file-item';
+    item.innerHTML = `<i class="fas ${icon}"></i><span>${f.name}</span><small>${(f.size/1024).toFixed(0)} KB</small>`;
+    fileList.appendChild(item);
+  });
+  submitBtn.disabled = false;
+}
+
+fileInput.addEventListener('change', () => updateFileList(fileInput.files));
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('drag-over');
+  const dt = new DataTransfer();
+  [...e.dataTransfer.files].forEach(f => dt.items.add(f));
+  fileInput.files = dt.files;
+  updateFileList(fileInput.files);
+});
+
+document.getElementById('uploadForm').addEventListener('submit', function(e) {
+  document.getElementById('processingOverlay').style.display = 'flex';
+  let step = 1;
+  const interval = setInterval(() => {
+    step++;
+    if (step <= 6) {
+      document.querySelectorAll('.progress-step').forEach((el, i) => {
+        if (i < step) el.classList.add('active');
+      });
+    } else { clearInterval(interval); }
+  }, 800);
+});
+</script>
+{% endblock %}

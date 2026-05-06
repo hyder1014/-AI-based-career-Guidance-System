@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Register – SmartHire{% endblock %}
+{% block body_class %}auth-page{% endblock %}
+{% block content %}
+<div class="auth-container">
+  <div class="auth-left">
+    <div class="auth-brand">
+      <div class="brand-icon-lg"><i class="fas fa-brain"></i></div>
+      <h1>Smart<span class="brand-accent">Hire</span></h1>
+      <p>AI-Powered Resume Ranking System</p>
+    </div>
+    <div class="auth-steps">
+      <div class="step"><span>1</span> Create account</div>
+      <div class="step"><span>2</span> Upload resumes</div>
+      <div class="step"><span>3</span> Get AI rankings</div>
+    </div>
+  </div>
+  <div class="auth-right">
+    <div class="auth-card">
+      <h2>Create Account</h2>
+      <p class="auth-sub">Join SmartHire today</p>
+      <form method="POST" action="{{ url_for('auth.register') }}" class="auth-form">
+        <div class="form-group">
+          <label><i class="fas fa-user-circle"></i> Full Name</label>
+          <input type="text" name="full_name" class="form-control" placeholder="Your full name">
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-user"></i> Username</label>
+          <input type="text" name="username" class="form-control" placeholder="Choose a username" required>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-envelope"></i> Email</label>
+          <input type="email" name="email" class="form-control" placeholder="your@email.com" required>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-lock"></i> Password</label>
+          <div class="input-with-toggle">
+            <input type="password" name="password" id="regPass" class="form-control" placeholder="Minimum 6 characters" required>
+            <button type="button" class="pass-toggle" onclick="togglePass('regPass', this)"><i class="fas fa-eye"></i></button>
+          </div>
+        </div>
+        <div class="form-group">
+          <label><i class="fas fa-lock"></i> Confirm Password</label>
+          <input type="password" name="confirm_password" class="form-control" placeholder="Repeat password" required>
+        </div>
+        <button type="submit" class="btn btn-primary btn-full btn-lg">
+          <i class="fas fa-user-plus"></i> Create Account
+        </button>
+      </form>
+      <p class="auth-switch">Already have an account? <a href="{{ url_for('auth.login') }}">Sign in</a></p>
+    </div>
+  </div>
+</div>
+{% endblock %}

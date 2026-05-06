@@ -1,0 +1,198 @@
+{% extends "base.html" %}
+{% block title %}My Dashboard – SmartHire{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-content">
+    <h1><i class="fas fa-chart-bar"></i> My Dashboard</h1>
+    <p>Welcome back, <strong>{{ current_user.full_name or current_user.username }}</strong></p>
+  </div>
+  <div class="page-header-actions">
+    <a href="{{ url_for('resume.upload') }}" class="btn btn-primary"><i class="fas fa-upload"></i> Upload Resume</a>
+    <a href="{{ url_for('resume.create_job') }}" class="btn btn-outline"><i class="fas fa-plus"></i> New Job</a>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stat-grid-user">
+  <div class="stat-card-user" style="--c:#6366f1">
+    <i class="fas fa-file-alt"></i>
+    <div class="stat-info">
+      <span class="stat-val">{{ resumes|length }}</span>
+      <span class="stat-lbl">Resumes Uploaded</span>
+    </div>
+  </div>
+  <div class="stat-card-user" style="--c:#10b981">
+    <i class="fas fa-check-circle"></i>
+    <div class="stat-info">
+      <span class="stat-val">{{ processed }}</span>
+      <span class="stat-lbl">Processed</span>
+    </div>
+  </div>
+  <div class="stat-card-user" style="--c:#f59e0b">
+    <i class="fas fa-star"></i>
+    <div class="stat-info">
+      <span class="stat-val">{{ avg_score }}%</span>
+      <span class="stat-lbl">Avg Score</span>
+    </div>
+  </div>
+  <div class="stat-card-user" style="--c:#0ea5e9">
+    <i class="fas fa-trophy"></i>
+    <div class="stat-info">
+      <span class="stat-val">{{ best_score }}%</span>
+      <span class="stat-lbl">Best Score</span>
+    </div>
+  </div>
+</div>
+
+<!-- Charts -->
+{% if resumes %}
+<div class="chart-grid-user">
+  <div class="dash-card">
+    <div class="dash-card-title"><i class="fas fa-chart-bar"></i> Resume Ranking Scores</div>
+    <canvas id="rankChart" height="200"></canvas>
+  </div>
+  <div class="dash-card">
+    <div class="dash-card-title"><i class="fas fa-tools"></i> My Skills Profile</div>
+    <canvas id="skillRadar" height="200"></canvas>
+  </div>
+</div>
+<div class="chart-grid-user">
+  <div class="dash-card">
+    <div class="dash-card-title"><i class="fas fa-chart-pie"></i> Score Distribution</div>
+    <canvas id="distChart" height="200"></canvas>
+  </div>
+  <div class="dash-card">
+    <div class="dash-card-title"><i class="fas fa-chart-line"></i> Score Comparison (Similarity vs ML)</div>
+    <canvas id="compareChart" height="200"></canvas>
+  </div>
+</div>
+{% endif %}
+
+<!-- Resumes Table -->
+<div class="dash-card">
+  <div class="dash-card-title"><i class="fas fa-list"></i> My Resumes</div>
+  {% if resumes %}
+  <table class="dash-table">
+    <thead><tr><th>Candidate</th><th>Job</th><th>Score</th><th>ML Score</th><th>Rank</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for r in resumes %}
+      <tr>
+        <td>
+          <strong>{{ r.candidate_name or r.original_filename }}</strong><br>
+          <small style="color:#9ca3af">{{ r.file_type.upper() }}</small>
+        </td>
+        <td>{{ r.job.title if r.job else '—' }}</td>
+        <td>
+          <div class="score-pill" style="background:{% if r.final_score >= 0.7 %}rgba(16,185,129,.15);color:#10b981{% elif r.final_score >= 0.4 %}rgba(245,158,11,.15);color:#f59e0b{% else %}rgba(239,68,68,.15);color:#ef4444{% endif %}">
+            {{ '%.1f'|format(r.final_score*100) }}%
+          </div>
+        </td>
+        <td>{{ '%.1f'|format(r.ml_score*100) }}%</td>
+        <td>{% if r.rank %}<strong style="color:#6366f1">#{{ r.rank }}</strong>{% else %}—{% endif %}</td>
+        <td><span class="status-badge {% if r.status=='processed' %}status-ok{% else %}status-pending{% endif %}">{{ r.status }}</span></td>
+        <td>{{ r.uploaded_at.strftime('%b %d') }}</td>
+        <td>
+          <a href="{{ url_for('resume.detail', resume_id=r.id) }}" class="btn btn-sm btn-outline">
+            <i class="fas fa-eye"></i> Details
+          </a>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <div class="empty-state">
+    <i class="fas fa-file-upload"></i>
+    <h3>No resumes yet</h3>
+    <p>Upload your first resume to get started with AI-powered ranking.</p>
+    <a href="{{ url_for('resume.upload') }}" class="btn btn-primary">Upload Now</a>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Job Postings Preview -->
+<div class="dash-card">
+  <div class="dash-card-title"><i class="fas fa-briefcase"></i> Available Job Postings</div>
+  <div class="jobs-grid">
+    {% for job in jobs[:6] %}
+    <div class="job-mini-card">
+      <h4>{{ job.title }}</h4>
+      <p>{{ job.description[:100] }}...</p>
+      <div class="job-meta">
+        <span><i class="fas fa-calendar"></i> {{ job.created_at.strftime('%b %d') }}</span>
+        <span><i class="fas fa-file-alt"></i> {{ job.resumes|length }} resumes</span>
+      </div>
+      <a href="{{ url_for('resume.upload') }}" class="btn btn-sm btn-primary">Apply</a>
+    </div>
+    {% else %}
+    <p style="color:#6b7280">No job postings yet. <a href="{{ url_for('resume.create_job') }}">Create one</a></p>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+{% if resumes %}
+const COLORS = ['#6366f1','#8b5cf6','#0ea5e9','#10b981','#f59e0b','#ef4444'];
+const resumeNames = {{ resumes[:8]|map(attribute='candidate_name')|list|tojson }};
+const finalScores = {{ resumes[:8]|map(attribute='final_score')|list|tojson }}.map(s => (s*100).toFixed(1));
+const simScores   = {{ resumes[:8]|map(attribute='similarity_score')|list|tojson }}.map(s => (s*100).toFixed(1));
+const mlScores    = {{ resumes[:8]|map(attribute='ml_score')|list|tojson }}.map(s => (s*100).toFixed(1));
+const names = resumeNames.map((n,i) => n || `Resume ${i+1}`);
+
+// Ranking bar chart
+new Chart(document.getElementById('rankChart'), {
+  type: 'bar',
+  data: { labels: names,
+    datasets: [{ label:'Final Score %', data: finalScores, backgroundColor: COLORS, borderRadius:6 }]
+  },
+  options: { responsive:true, plugins:{legend:{labels:{color:'#9ca3af'}}},
+    scales:{ x:{ticks:{color:'#6b7280'},grid:{color:'rgba(255,255,255,.05)'}}, y:{ticks:{color:'#6b7280'},grid:{color:'rgba(255,255,255,.05)'},beginAtZero:true,max:100} }
+  }
+});
+
+// Score comparison line
+new Chart(document.getElementById('compareChart'), {
+  type: 'line',
+  data: { labels: names,
+    datasets: [
+      { label:'Similarity %', data: simScores, borderColor:'#6366f1', backgroundColor:'rgba(99,102,241,.1)', fill:true, tension:.4, pointRadius:4 },
+      { label:'ML Score %', data: mlScores, borderColor:'#10b981', backgroundColor:'rgba(16,185,129,.1)', fill:true, tension:.4, pointRadius:4 },
+      { label:'Final %', data: finalScores, borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.1)', fill:true, tension:.4, pointRadius:4 }
+    ]
+  },
+  options:{ responsive:true, plugins:{legend:{labels:{color:'#9ca3af'}}},
+    scales:{ x:{ticks:{color:'#6b7280'},grid:{color:'rgba(255,255,255,.05)'}}, y:{ticks:{color:'#6b7280'},grid:{color:'rgba(255,255,255,.05)'},beginAtZero:true,max:100} }
+  }
+});
+
+// Score distribution doughnut
+const scores = finalScores.map(Number);
+const bins = {'0-20':0,'21-40':0,'41-60':0,'61-80':0,'81-100':0};
+scores.forEach(s => { if(s<=20)bins['0-20']++; else if(s<=40)bins['21-40']++; else if(s<=60)bins['41-60']++; else if(s<=80)bins['61-80']++; else bins['81-100']++; });
+new Chart(document.getElementById('distChart'), {
+  type:'doughnut',
+  data:{ labels:Object.keys(bins), datasets:[{ data:Object.values(bins), backgroundColor:COLORS, borderWidth:2, borderColor:'#16181f' }] },
+  options:{ responsive:true, cutout:'60%', plugins:{legend:{labels:{color:'#9ca3af'}}} }
+});
+
+// Skills radar chart
+const allSkills = {{ resumes|map(attribute='skills')|select|list|tojson }};
+const skillMap = {};
+allSkills.forEach(s => s.split(',').forEach(sk => { sk=sk.trim(); if(sk) skillMap[sk]=(skillMap[sk]||0)+1; }));
+const topSkills = Object.entries(skillMap).sort((a,b)=>b[1]-a[1]).slice(0,6);
+new Chart(document.getElementById('skillRadar'), {
+  type:'radar',
+  data:{
+    labels: topSkills.map(s=>s[0]),
+    datasets:[{ label:'Skill Frequency', data: topSkills.map(s=>s[1]),
+      borderColor:'#6366f1', backgroundColor:'rgba(99,102,241,.2)',
+      pointBackgroundColor:'#6366f1' }]
+  },
+  options:{ responsive:true, plugins:{legend:{labels:{color:'#9ca3af'}}},
+    scales:{ r:{ ticks:{color:'#6b7280',backdropColor:'transparent'}, grid:{color:'rgba(255,255,255,.1)'}, pointLabels:{color:'#9ca3af'} } }
+  }
+});
+{% endif %}
+</script>
+{% endblock %}

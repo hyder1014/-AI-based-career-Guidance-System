@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Job Postings – SmartHire{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-content">
+    <h1><i class="fas fa-briefcase"></i> Job Postings</h1>
+    <p>Browse all active job postings and apply with your resume.</p>
+  </div>
+  <div class="page-header-actions">
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('resume.create_job') }}" class="btn btn-primary"><i class="fas fa-plus"></i> Post a Job</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="jobs-page-grid">
+  {% for job in jobs %}
+  <div class="job-card" data-aos="fade-up" data-aos-delay="{{ loop.index * 60 }}">
+    <div class="job-card-header">
+      <div class="job-icon"><i class="fas fa-briefcase"></i></div>
+      <div>
+        <h3>{{ job.title }}</h3>
+        <span class="job-level">{{ job.experience_level or 'Open Level' }}</span>
+      </div>
+    </div>
+    <p class="job-desc">{{ job.description[:180] }}{% if job.description|length > 180 %}...{% endif %}</p>
+    {% if job.required_skills %}
+    <div class="tags-cloud">
+      {% for sk in job.get_skills_list()[:5] %}
+      <span class="skill-tag">{{ sk }}</span>
+      {% endfor %}
+      {% if job.get_skills_list()|length > 5 %}
+      <span class="tag-more">+{{ job.get_skills_list()|length - 5 }} more</span>
+      {% endif %}
+    </div>
+    {% endif %}
+    <div class="job-footer">
+      <div class="job-meta">
+        <span><i class="fas fa-calendar"></i> {{ job.created_at.strftime('%b %d, %Y') }}</span>
+        <span><i class="fas fa-file-alt"></i> {{ job.resumes|length }} resumes</span>
+      </div>
+      <div class="job-actions">
+        {% if current_user.is_authenticated %}
+        <a href="{{ url_for('resume.upload') }}" class="btn btn-primary btn-sm">
+          <i class="fas fa-upload"></i> Apply
+        </a>
+        <a href="{{ url_for('resume.results', job_id=job.id) }}" class="btn btn-outline btn-sm">
+          <i class="fas fa-chart-bar"></i> Rankings
+        </a>
+        {% else %}
+        <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-sm">Login to Apply</a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty-state" style="grid-column:1/-1">
+    <i class="fas fa-briefcase"></i>
+    <h3>No job postings yet</h3>
+    <p>Be the first to post a job and start receiving AI-ranked candidates.</p>
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('resume.create_job') }}" class="btn btn-primary">Create Job Posting</a>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>AOS.init({ duration:600, once:true });</script>
+{% endblock %}

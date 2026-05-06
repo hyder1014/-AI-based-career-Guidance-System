@@ -1,0 +1,138 @@
+{% extends "base.html" %}
+{% block title %}SmartHire – AI Resume Ranking System{% endblock %}
+{% block content %}
+
+<!-- Hero Section -->
+<section class="hero">
+  <div class="hero-bg">
+    <div class="hero-orb hero-orb-1"></div>
+    <div class="hero-orb hero-orb-2"></div>
+    <div class="hero-orb hero-orb-3"></div>
+  </div>
+  <div class="hero-content" data-aos="fade-up">
+    <div class="hero-badge"><i class="fas fa-bolt"></i> Powered by AI &amp; NLP</div>
+    <h1 class="hero-title">
+        <br>
+      <span class="gradient-text">AI - based career</span><br>
+      Guidance System
+    </h1>
+    <p class="hero-sub">Automated resume screening using Semantic NLP and Machine Learning. Upload resumes, get instant ranked results, reduce hiring time by 90%.</p>
+    <div class="hero-cta">
+      {% if current_user.is_authenticated %}
+        <a href="{{ url_for('resume.upload') }}" class="btn btn-primary btn-lg"><i class="fas fa-upload"></i> Upload Resumes</a>
+        <a href="{{ url_for('main.dashboard') }}" class="btn btn-outline btn-lg">Dashboard</a>
+      {% else %}
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg"><i class="fas fa-rocket"></i> Get Started Free</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-outline btn-lg">Sign In</a>
+      {% endif %}
+    </div>
+    <div class="hero-stats">
+      <div class="hero-stat"><strong>{{ total_resumes }}+</strong><span>Resumes Analyzed</span></div>
+      <div class="hero-stat"><strong>{{ total_jobs }}+</strong><span>Job Postings</span></div>
+      <div class="hero-stat"><strong>{{ total_users }}+</strong><span>HR Users</span></div>
+    </div>
+  </div>
+  <div class="hero-visual" data-aos="fade-left" data-aos-delay="200">
+    <div class="hero-card">
+      <div class="hero-card-header"><i class="fas fa-chart-bar"></i> Live Rankings</div>
+      {% for r in top_resumes %}
+      <div class="rank-item">
+        <div class="rank-num">#{{ loop.index }}</div>
+        <div class="rank-info">
+          <strong>{{ r.candidate_name or 'Candidate' }}</strong>
+          <small>{{ r.job.title if r.job else 'General' }}</small>
+        </div>
+        <div class="rank-score" style="color:{% if r.final_score >= 0.7 %}#10b981{% elif r.final_score >= 0.4 %}#f59e0b{% else %}#ef4444{% endif %}">
+          {{ (r.final_score*100)|int }}%
+        </div>
+      </div>
+      {% else %}
+      <div class="rank-item"><div class="rank-info"><strong>Upload resumes to see rankings</strong></div></div>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<!-- Workflow Animation -->
+<section class="workflow-section">
+  <div class="section-header" data-aos="fade-up">
+    <h2>How Smart<span class="brand-accent">Hire</span> Works</h2>
+    <p>8-step automated pipeline that transforms raw resumes into intelligent rankings</p>
+  </div>
+  <div class="workflow-steps">
+    {% set steps = [
+      ('1', 'fas fa-file-upload', '#6366f1', 'Upload Job Description', 'Recruiter provides job requirements, required skills, and experience level.'),
+      ('2', 'fas fa-upload', '#8b5cf6', 'Upload Resumes', 'Bulk upload PDF, DOCX, or TXT resume files for candidates.'),
+      ('3', 'fas fa-cogs', '#0ea5e9', 'Parse Resume Content', 'PyPDF2 & docx2txt extract raw text from all uploaded files.'),
+      ('4', 'fas fa-filter', '#10b981', 'Preprocess Text', 'NLTK tokenizes, removes stop words, and lemmatizes text.'),
+      ('5', 'fas fa-user-tag', '#f59e0b', 'Extract Candidate Info', 'NER extracts name, email, skills, education, and experience.'),
+      ('6', 'fas fa-compress-arrows-alt', '#ef4444', 'Compute Similarity', 'TF-IDF & cosine similarity measure resume-to-job relevance.'),
+      ('7', 'fas fa-brain', '#ec4899', 'ML Ranking Model', 'Machine learning combines all scores into a final relevance score.'),
+      ('8', 'fas fa-trophy', '#14b8a6', 'Ranked Results', 'Candidates are ranked and displayed with visual analytics.')
+    ] %}
+    {% for num, icon, color, title, desc in steps %}
+    <div class="workflow-step" data-aos="fade-up" data-aos-delay="{{ loop.index * 80 }}">
+      <div class="step-icon" style="background: linear-gradient(135deg, {{ color }}33, {{ color }}11); border-color: {{ color }}44">
+        <i class="{{ icon }}" style="color: {{ color }}"></i>
+      </div>
+      <div class="step-num" style="background: {{ color }}">{{ num }}</div>
+      <div class="step-content">
+        <h4>{{ title }}</h4>
+        <p>{{ desc }}</p>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- Features Section -->
+<section class="features-section">
+  <div class="section-header" data-aos="fade-up">
+    <h2>System Architecture Modules</h2>
+    <p>10 powerful modules working together for intelligent hiring</p>
+  </div>
+  <div class="features-grid">
+    {% set modules = [
+      ('fas fa-upload', '#6366f1', 'Resume Upload', 'Support for PDF, DOCX, and TXT formats with bulk upload capability.'),
+      ('fas fa-search', '#0ea5e9', 'Resume Parsing', 'PyPDF2 and docx2txt extract structured text from all resume formats.'),
+      ('fas fa-magic', '#10b981', 'Text Preprocessing', 'NLTK pipeline: lowercase, stop word removal, tokenization, lemmatization.'),
+      ('fas fa-user-tag', '#f59e0b', 'Info Extraction', 'NER extracts skills, education, experience, and contact details.'),
+      ('fas fa-briefcase', '#8b5cf6', 'JD Analysis', 'Job description analyzer extracts required skills and experience levels.'),
+      ('fas fa-compress', '#ec4899', 'Semantic Similarity', 'TF-IDF cosine similarity measures resume-to-job relevance score.'),
+      ('fas fa-brain', '#ef4444', 'ML Ranking', 'Random Forest + Gradient Boosting algorithms rank all candidates.'),
+      ('fas fa-sort-amount-down', '#14b8a6', 'Candidate Ranking', 'Final scores combine similarity + ML prediction for optimal ranking.'),
+      ('fas fa-chart-pie', '#f97316', 'Analytics Dashboard', 'Visual charts for skill matching, score distribution, and trends.'),
+      ('fas fa-database', '#a855f7', 'Database Management', 'SQLite stores all resumes, analyses, scores, and user data.')
+    ] %}
+    {% for icon, color, title, desc in modules %}
+    <div class="feature-card" data-aos="fade-up" data-aos-delay="{{ loop.index * 50 }}">
+      <div class="feature-icon" style="background: {{ color }}22; color: {{ color }}">
+        <i class="{{ icon }}"></i>
+      </div>
+      <h4>{{ title }}</h4>
+      <p>{{ desc }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- CTA Section -->
+<section class="cta-section">
+  <div class="cta-content" data-aos="zoom-in">
+    <h2>Ready to Transform Your Hiring?</h2>
+    <p>Join SmartHire and let AI do the screening for you.</p>
+    <div class="hero-cta">
+      {% if not current_user.is_authenticated %}
+        <a href="{{ url_for('auth.register') }}" class="btn btn-primary btn-lg"><i class="fas fa-rocket"></i> Start Free</a>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-outline btn-lg">Login</a>
+      {% else %}
+        <a href="{{ url_for('resume.upload') }}" class="btn btn-primary btn-lg"><i class="fas fa-upload"></i> Upload Now</a>
+      {% endif %}
+    </div>
+  </div>
+</section>
+
+{% endblock %}
+{% block extra_js %}
+<script>AOS.init({ duration: 700, once: true });</script>
+{% endblock %}

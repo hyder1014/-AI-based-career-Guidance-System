@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% block title %}Resume Detail – SmartHire{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-content">
+    <h1><i class="fas fa-user-circle"></i> {{ resume.candidate_name or resume.original_filename }}</h1>
+    <p>Resume analysis for <strong>{{ job.title if job else 'Unknown Job' }}</strong></p>
+  </div>
+  <div class="page-header-actions">
+    {% if job %}
+    <a href="{{ url_for('resume.results', job_id=job.id) }}" class="btn btn-outline"><i class="fas fa-arrow-left"></i> Back</a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="detail-layout">
+  <!-- Left: Candidate Info -->
+  <div class="detail-main">
+    <div class="detail-card">
+      <h3><i class="fas fa-id-card" style="color:#6366f1"></i> Candidate Profile</h3>
+      <div class="profile-grid">
+        <div class="profile-item"><label>Full Name</label><span>{{ resume.candidate_name or '—' }}</span></div>
+        <div class="profile-item"><label>Email</label><span>{{ resume.candidate_email or '—' }}</span></div>
+        <div class="profile-item"><label>Experience</label><span>{{ resume.years_experience }} years</span></div>
+        <div class="profile-item"><label>File Type</label><span><strong>{{ resume.file_type.upper() }}</strong></span></div>
+        <div class="profile-item"><label>Uploaded</label><span>{{ resume.uploaded_at.strftime('%Y-%m-%d %H:%M') }}</span></div>
+        <div class="profile-item"><label>Status</label><span class="status-badge {% if resume.status=='processed' %}status-ok{% else %}status-pending{% endif %}">{{ resume.status }}</span></div>
+      </div>
+    </div>
+
+    <!-- Scores -->
+    <div class="detail-card">
+      <h3><i class="fas fa-chart-bar" style="color:#10b981"></i> Score Breakdown</h3>
+      <div class="score-breakdown">
+        {% set items = [
+          ('Similarity Score', resume.similarity_score, '#6366f1'),
+          ('ML Prediction', resume.ml_score, '#8b5cf6'),
+          ('Final Score', resume.final_score, '#10b981'),
+        ] %}
+        {% if analysis %}
+        {% set items2 = [
+          ('TF-IDF Score', analysis.tfidf_score, '#0ea5e9'),
+          ('Skill Match', analysis.skill_match_score, '#f59e0b'),
+          ('Experience', analysis.experience_score, '#ef4444'),
+          ('Education', analysis.education_score, '#ec4899'),
+        ] %}
+        {% endif %}
+        {% for label, val, color in items %}
+        <div class="score-row">
+          <span class="score-label">{{ label }}</span>
+          <div class="score-bar-full">
+            <div class="score-fill-full" style="width:{{ (val*100)|int }}%;background:{{ color }}"></div>
+          </div>
+          <span class="score-pct" style="color:{{ color }}">{{ '%.1f'|format(val*100) }}%</span>
+        </div>
+        {% endfor %}
+        {% if analysis %}
+        {% for label, val, color in items2 %}
+        <div class="score-row">
+          <span class="score-label">{{ label }}</span>
+          <div class="score-bar-full">
+            <div class="score-fill-full" style="width:{{ (val*100)|int }}%;background:{{ color }}"></div>
+          </div>
+          <span class="score-pct" style="color:{{ color }}">{{ '%.1f'|format(val*100) }}%</span>
+        </div>
+        {% endfor %}
+        {% endif %}
+      </div>
+    </div>
+
+    <!-- Skills -->
+    <div class="detail-card">
+      <h3><i class="fas fa-tools" style="color:#f59e0b"></i> Skills Analysis</h3>
+      <div class="skills-section">
+        <div class="skills-group">
+          <h5 style="color:#10b981"><i class="fas fa-check"></i> Matched Skills ({{ matched_skills|length }})</h5>
+          <div class="tags-cloud">
+            {% for sk in matched_skills %}
+            <span class="tag tag-match">{{ sk }}</span>
+            {% else %}<span style="color:#6b7280">None matched</span>{% endfor %}
+          </div>
+        </div>
+        <div class="skills-group">
+          <h5 style="color:#ef4444"><i class="fas fa-times"></i> Missing Skills ({{ missing_skills|length }})</h5>
+          <div class="tags-cloud">
+            {% for sk in missing_skills %}
+            <span class="tag tag-miss">{{ sk }}</span>
+            {% else %}<span style="color:#6b7280">All skills matched!</span>{% endfor %}
+          </div>
+        </div>
+        <div class="skills-group">
+          <h5 style="color:#0ea5e9"><i class="fas fa-user-tag"></i> All Resume Skills</h5>
+          <div class="tags-cloud">
+            {% for sk in resume.get_skills_list() %}
+            <span class="tag tag-all">{{ sk }}</span>
+            {% else %}<span style="color:#6b7280">No skills extracted</span>{% endfor %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right: Charts & Info -->
+  <div class="detail-side">
+    <div class="detail-card text-center">
+      <div class="big-score" style="color:{% if resume.final_score >= 0.7 %}#10b981{% elif resume.final_score >= 0.4 %}#f59e0b{% else %}#ef4444{% endif %}">
+        {{ '%.1f'|format(resume.final_score*100) }}%
+      </div>
+      <div class="big-rank">Rank <strong style="color:#6366f1">#{{ resume.rank or '—' }}</strong></div>
+      <div style="color:#6b7280;font-size:.85rem">Final Match Score</div>
+    </div>
+
+    <div class="detail-card">
+      <div class="dash-card-title"><i class="fas fa-chart-radar"></i> Score Radar</div>
+      <canvas id="radarChart" height="240"></canvas>
+    </div>
+
+    <div class="detail-card">
+      <div class="dash-card-title"><i class="fas fa-graduation-cap"></i> Education</div>
+      <div class="tags-cloud">
+        {% for edu in resume.education.split(',') if resume.education %}
+          <span class="tag tag-all">{{ edu.strip() }}</span>
+        {% else %}
+          <span style="color:#6b7280">Not extracted</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+const scores = [
+  {{ '%.2f'|format(resume.similarity_score) }},
+  {{ '%.2f'|format(resume.ml_score) }},
+  {% if analysis %}
+  {{ '%.2f'|format(analysis.skill_match_score) }},
+  {{ '%.2f'|format(analysis.experience_score) }},
+  {{ '%.2f'|format(analysis.education_score) }},
+  {% else %}0, 0, 0,{% endif %}
+  {{ '%.2f'|format(resume.final_score) }}
+];
+new Chart(document.getElementById('radarChart'), {
+  type: 'radar',
+  data: {
+    labels: ['Similarity','ML Score','Skill Match','Experience','Education','Final'],
+    datasets: [{ label: 'Score', data: scores.map(s => (s*100).toFixed(1)),
+      borderColor:'#6366f1', backgroundColor:'rgba(99,102,241,.2)',
+      pointBackgroundColor:'#6366f1', pointRadius: 5 }]
+  },
+  options: { responsive:true,
+    plugins:{ legend:{ labels:{color:'#9ca3af'} } },
+    scales:{ r:{ ticks:{color:'#6b7280',backdropColor:'transparent'}, grid:{color:'rgba(255,255,255,.1)'}, pointLabels:{color:'#9ca3af'}, min:0, max:100 } }
+  }
+});
+</script>
+{% endblock %}
